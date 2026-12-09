@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PanPad — Free Code-Based File Sharing &amp; Shared Pad</title>
+  <meta name="description" content="PanPad is a free, fast, code-based file sharing pad. Enter a room code to upload multiple files, leave shared notes, and download files together as a ZIP archive. Developed by Paneeth Sai." />
+  <meta name="keywords" content="PanPad, PanPad file sharing, code based file sharing, free student file pad, share files with code, Paneeth Sai" />
+  <meta name="author" content="Paneeth Sai" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#faf9f6" />
+  <link rel="manifest" href="manifest.json" />
+
+  <!-- Open Graph / Social & Google Rich Preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="PanPad — Free Code-Based File Sharing" />
+  <meta property="og:description" content="Enter a room code to upload, share, and download multiple files as a ZIP instantly. Free and simple." />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="PanPad — Free Code-Based File Sharing" />
+  <meta name="twitter:description" content="Enter a room code to upload, share, and download multiple files as a ZIP instantly." />
+
+  <!-- Structured Data for Google Search -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "PanPad",
+    "description": "Free code-based file sharing and shared note pad with instant multi-file ZIP downloads.",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "All",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Paneeth Sai"
+    }
+  }
+  </script>
+
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-paper: #faf9f6;
+      --surface: #ffffff;
+      --surface-muted: #f3f1ec;
+      --border-hairline: #e6e3dc;
+      --border-strong: #d4d0c7;
+      --ink-primary: #141413;
+      --ink-secondary: #57534e;
+      --ink-muted: #8a857e;
+      --accent-teal: #0f766e;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .font-editorial {
+      font-family: 'Instrument Serif', Georgia, serif;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .paper-card {
+      background: var(--surface);
+      border: 1px solid var(--border-hairline);
+      box-shadow:
+        0 1px 2px rgba(20, 20, 19, 0.03),
+        0 12px 32px -12px rgba(20, 20, 19, 0.07);
+    }
+    .drop-active {
+      border-color: #141413 !important;
+      background-color: #f3f1ec !important;
+    }
+    .code-field:focus {
+      outline: none;
+      border-color: #141413;
+      box-shadow: 0 0 0 3px rgba(20, 20, 19, 0.08);
+    }
+    .file-row {
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+    .file-row:hover {
+      background-color: #faf9f6;
+      border-color: #d4d0c7;
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen selection:bg-stone-900 selection:text-stone-50">
+
+  <!-- ==================== SCREEN 1: IMPECCABLE ENTRY ==================== -->
+  <main id="screen-entry" class="flex-1 flex flex-col items-center justify-center px-5 py-10">
+    <div class="w-full max-w-[420px] space-y-8">
+
+      <!-- Editorial Brand Lockup -->
+      <div class="text-center space-y-2">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#f3f1ec] border border-[#e6e3dc] text-[11px] font-medium tracking-wide uppercase text-[#57534e] mb-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-teal-600"></span>
+          <span>Shared File Pad</span>
+        </div>
+        <h1 class="font-editorial text-5xl sm:text-6xl tracking-tight text-[#141413] leading-none">
+          PanPad
+        </h1>
+        <p class="text-sm text-[#57534e] pt-1">
+          Enter a room code to upload or download files together.
+        </p>
+      </div>
+
+      <!-- Focused Single-Input Card -->
+      <div class="paper-card rounded-2xl p-6 sm:p-7 space-y-4">
+        <form id="code-form" class="space-y-3.5">
+          <div class="space-y-1.5">
+            <label for="code-input" class="block text-xs font-medium text-[#57534e]">
+              Room Code
+            </label>
+            <input
+              id="code-input"
+              type="text"
+              autocomplete="off"
+              maxlength="32"
+              placeholder="Enter room code"
+              class="code-field w-full px-4 py-3.5 rounded-xl bg-[#faf9f6] border border-[#d4d0c7] text-[#141413] font-mono-num text-base uppercase tracking-[0.14em] placeholder:text-[#a8a29e] placeholder:normal-case placeholder:tracking-normal transition"
+            />
+          </div>
+
+          <button
+            id="btn-open-room"
+            type="submit"
+            class="w-full py-3.5 px-4 rounded-xl bg-[#141413] hover:bg-[#292826] active:scale-[0.99] text-[#faf9f6] font-medium text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <span>Open Room</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+      </div>
+
+      <p class="text-center text-xs text-[#8a857e]">
+        Anyone with the same code accesses the same files.
+      </p>
+    </div>
+  </main>
+
+  <!-- ==================== SCREEN 2: CODE ROOM ==================== -->
+  <section id="screen-room" class="hidden flex-1 flex flex-col">
+    <!-- Refined Top Bar -->
+    <header class="sticky top-0 z-20 bg-[#faf9f6]/90 backdrop-blur-md border-b border-[#e6e3dc]">
+      <div class="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="btn-back" type="button" class="w-9 h-9 rounded-xl bg-white hover:bg-[#f3f1ec] border border-[#e6e3dc] text-[#141413] flex items-center justify-center transition shrink-0" title="Switch room">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          </button>
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-xs text-[#8a857e] hidden sm:inline">Code</span>
+            <span id="room-code-display" class="font-mono-num text-sm sm:text-base font-semibold text-[#141413] tracking-wider bg-white border border-[#e6e3dc] px-3 py-1 rounded-lg truncate">CODE</span>
+            <button id="btn-copy-code" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#f3f1ec] border border-[#e6e3dc] text-xs font-medium text-[#141413] transition shrink-0">
+              <i data-lucide="copy" class="w-3.5 h-3.5 text-[#57534e]"></i>
+              <span>Copy</span>
+            </button>
+          </div>
+        </div>
+
+        <span class="font-editorial text-2xl text-[#141413] tracking-tight shrink-0">PanPad</span>
+      </div>
+    </header>
+
+    <div class="max-w-3xl w-full mx-auto px-4 sm:px-6 py-7 space-y-6 flex-1">
+      <!-- Upload Zone -->
+      <div id="dropzone" class="rounded-2xl border border-dashed border-[#c7c2b8] hover:border-[#141413] bg-white/70 hover:bg-white p-7 text-center cursor-pointer transition relative">
+        <input id="file-input" type="file" multiple class="hidden" />
+        <div class="flex flex-col items-center gap-2.5">
+          <div class="w-11 h-11 rounded-2xl bg-[#f3f1ec] border border-[#e6e3dc] text-[#141413] flex items-center justify-center">
+            <i data-lucide="upload" class="w-5 h-5"></i>
+          </div>
+          <div class="space-y-0.5">
+            <p id="dropzone-title" class="text-sm font-medium text-[#141413]">Drop files here or click to upload</p>
+            <p class="text-xs text-[#8a857e]">Up to 50 MB per file • Multiple files supported for <span id="dropzone-code" class="font-mono-num text-[#141413] font-medium">CODE</span></p>
+          </div>
+        </div>
+        <!-- Upload Progress Bar -->
+        <div id="upload-progress-wrap" class="hidden mt-4 max-w-xs mx-auto space-y-1.5">
+          <div class="w-full h-1.5 rounded-full bg-[#e6e3dc] overflow-hidden">
+            <div id="upload-progress-bar" class="h-full bg-[#141413] transition-all duration-200" style="width: 0%;"></div>
+          </div>
+          <p id="upload-progress-text" class="text-[11px] text-[#57534e] font-mono-num">Uploading...</p>
+        </div>
+      </div>
+
+      <!-- Shared Files Card -->
+      <div class="paper-card rounded-2xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-[#e6e3dc] flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-sm font-semibold text-[#141413]">Files</h2>
+            <span id="file-count" class="font-mono-num text-xs px-2 py-0.5 rounded-md bg-[#f3f1ec] text-[#57534e]">0</span>
+          </div>
+          <button id="btn-download-all" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0f766e] hover:bg-[#115e59] text-white text-xs font-medium transition shadow-sm">
+            <i data-lucide="file-archive" class="w-3.5 h-3.5"></i>
+            <span id="btn-download-all-label">Download All (.zip)</span>
+          </button>
+        </div>
+
+        <div id="files-list" class="p-3 sm:p-4 space-y-2"></div>
+      </div>
+
+      <!-- Shared Note Pad -->
+      <div class="paper-card rounded-2xl overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-[#e6e3dc] flex items-center justify-between">
+          <label for="room-note" class="text-xs font-semibold uppercase tracking-wider text-[#57534e]">
+            Shared Note
+          </label>
+          <span id="note-status" class="text-[11px] text-[#8a857e]">Auto-saved</span>
+        </div>
+        <div class="p-4">
+          <textarea
+            id="room-note"
+            rows="3"
+            placeholder="Write instructions, links, or class notes here..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#faf9f6] border border-[#e6e3dc] focus:border-[#141413] focus:outline-none text-sm text-[#141413] placeholder:text-[#a8a29e] resize-y leading-relaxed transition"
+          ></textarea>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Persistent Minimal Footer -->
+  <footer class="py-5 text-center text-xs text-[#8a857e] border-t border-[#e6e3dc]/80">
+    Developed by <span class="text-[#141413] font-medium">Paneeth Sai</span>
+  </footer>
+
+  <!-- ==================== FILE PREVIEW MODAL ==================== -->
+  <div id="preview-modal" class="hidden fixed inset-0 z-50 bg-[#141413]/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white border border-[#e6e3dc] rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-[#e6e3dc] flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h3 id="preview-title" class="text-sm font-semibold text-[#141413] truncate">file.txt</h3>
+          <p id="preview-meta" class="text-xs text-[#8a857e] font-mono-num"></p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="preview-dl-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141413] hover:bg-[#292826] text-white text-xs font-medium transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Download</span>
+          </button>
+          <button id="preview-close-btn" type="button" class="w-8 h-8 rounded-lg bg-[#f3f1ec] hover:bg-[#e6e3dc] text-[#141413] flex items-center justify-center transition" aria-label="Close">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      <div id="preview-body" class="p-5 overflow-auto flex-1 bg-[#faf9f6]"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toasts" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB per file
+
+      // ---------- Utility Helpers ----------
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function showToast(msg, type = 'info') {
+        const box = document.getElementById('toasts');
+        const el = document.createElement('div');
+        const cls = type === 'error'
+          ? 'bg-rose-700 text-white border-rose-800'
+          : 'bg-[#141413] text-[#faf9f6] border-[#292826]';
+        el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-lg transition-all duration-200 opacity-0 translate-y-2 ${cls}`;
+        el.textContent = msg;
+        box.appendChild(el);
+        requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-y-2'));
+        setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => el.remove(), 220);
+        }, 2800);
+      }
+
+      function copyToClipboard(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(`Copied "${text}"`, 'success')).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(`Copied "${text}"`, 'success');
+        } catch (e) {
+          showToast('Copy failed.', 'error');
+        }
+        ta.remove();
+      }
+
+      function isTextLike(name, type) {
+        if (type && (type.startsWith('text/') || type.includes('json') || type.includes('javascript') || type.includes('xml'))) return true;
+        const ext = (name.split('.').pop() || '').toLowerCase();
+        return ['txt', 'md', 'py', 'js', 'ts', 'json', 'csv', 'html', 'css', 'sql', 'c', 'cpp', 'java', 'xml', 'yml', 'yaml'].includes(ext);
+      }
+
+      function getFileIcon(name) {
+        const ext = (name.split('.').pop() || '').toLowerCase();
+        if (['py', 'js', 'ts', 'html', 'css', 'json', 'cpp', 'java'].includes(ext)) return 'file-code-2';
+        if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(ext)) return 'file-image';
+        if (['csv', 'xlsx', 'xls'].includes(ext)) return 'file-spreadsheet';
+        if (['zip', 'rar', 'tar', 'gz'].includes(ext)) return 'file-archive';
+        return 'file-text';
+      }
+
+      async function hashRoomCode(code) {
+        const normalized = code.trim().toUpperCase();
+        try {
+          if (window.crypto && window.crypto.subtle) {
+            const buf = new TextEncoder().encode(`panpad::${normalized}`);
+            const digest = await window.crypto.subtle.digest('SHA-256', buf);
+            return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+          }
+        } catch (e) {}
+        return normalized.replace(/[^A-Z0-9_-]/g, '_');
+      }
+
+      // ---------- Secure IndexedDB Binary Storage Engine ----------
+      const LocalDB = (() => {
+        const DB_NAME = 'PanPadSecureDB';
+        const DB_VER = 1;
+        const memFallback = { rooms: new Map(), files: new Map() };
+        let dbPromise = null;
+
+        function openDB() {
+          if (dbPromise) return dbPromise;
+          dbPromise = new Promise((resolve) => {
+            if (!window.indexedDB) return resolve(null);
+            try {
+              const req = window.indexedDB.open(DB_NAME, DB_VER);
+              req.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains('rooms')) {
+                  db.createObjectStore('rooms', { keyPath: 'roomHash' });
+                }
+                if (!db.objectStoreNames.contains('files')) {
+                  const store = db.createObjectStore('files', { keyPath: 'id' });
+                  store.createIndex('roomHash', 'roomHash', { unique: false });
+                }
+              };
+              req.onsuccess = () => resolve(req.result);
+              req.onerror = () => resolve(null);
+            } catch (err) {
+              resolve(null);
+            }
+          });
+          return dbPromise;
+        }
+
+        async function getRoomNote(roomHash) {
+          const db = await openDB();
+          if (!db) return memFallback.rooms.get(roomHash) || '';
+          return new Promise((resolve) => {
+            try {
+              const tx = db.transaction('rooms', 'readonly');
+              const req = tx.objectStore('rooms').get(roomHash);
+              req.onsuccess = () => resolve(req.result ? req.result.note || '' : '');
+              req.onerror = () => resolve('');
+            } catch (e) { resolve(''); }
+          });
+        }
+
+        async function saveRoomNote(roomHash, note) {
+          const db = await openDB();
+          if (!db) { memFallback.rooms.set(roomHash, note); return; }
+          return new Promise((resolve) => {
+            try {
+              const tx = db.transaction('rooms', 'readwrite');
+              tx.objectStore('rooms').put({ roomHash, note, updatedAt: Date.now() });
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => resolve();
+            } catch (e) { resolve(); }
+          });
+        }
+
+        async function listFiles(roomHash) {
+          const db = await openDB();
+          if (!db) {
+            return Array.from(memFallback.files.values())
+              .filter(f => f.roomHash === roomHash)
+              .sort((a, b) => b.createdAt - a.createdAt);
+          }
+          return new Promise((resolve) => {
+            try {
+              const tx = db.transaction('files', 'readonly');
+              const idx = tx.objectStore('files').index('roomHash');
+              const req = idx.getAll(roomHash);
+              req.onsuccess = () => {
+                const items = (req.result || []).sort((a, b) => b.createdAt - a.createdAt);
+                resolve(items);
+              };
+              req.onerror = () => resolve([]);
+            } catch (e) { resolve([]); }
+          });
+        }
+
+        async function putFile(record) {
+          const db = await openDB();
+          if (!db) { memFallback.files.set(record.id, record); return; }
+          return new Promise((resolve, reject) => {
+            try {
+              const tx = db.transaction('files', 'readwrite');
+              tx.objectStore('files').put(record);
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => reject(tx.error || new Error('IndexedDB write failed'));
+            } catch (e) {
+              memFallback.files.set(record.id, record);
+              resolve();
+            }
+          });
+        }
+
+        async function deleteFile(id) {
+          const db = await openDB();
+          if (!db) { memFallback.files.delete(id); return; }
+          return new Promise((resolve) => {
+            try {
+              const tx = db.transaction('files', 'readwrite');
+              tx.objectStore('files').delete(id);
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => resolve();
+            } catch (e) { resolve(); }
+          });
+        }
+
+        return { getRoomNote, saveRoomNote, listFiles, putFile, deleteFile };
+      })();
+
+      // ---------- App State ----------
+      const state = {
+        currentCode: null,
+        currentHash: null,
+        files: [],
+        note: '',
+        previewFile: null,
+        selectedFileIds: new Set(),
+        noteTimer: null
+      };
+
+      // ---------- Room Operations ----------
+      function updateDownloadZipButton() {
+        const dlAll = document.getElementById('btn-download-all');
+        const dlLabel = document.getElementById('btn-download-all-label');
+        const selectedCount = state.selectedFileIds.size;
+        if (selectedCount >= 2) {
+          dlAll.classList.remove('hidden');
+          dlLabel.textContent = `Download Selected (${selectedCount}) (.zip)`;
+        } else if (state.files.length >= 2) {
+          dlAll.classList.remove('hidden');
+          dlLabel.textContent = 'Download All (.zip)';
+        } else {
+          dlAll.classList.add('hidden');
+        }
+      }
+
+      function renderFilesList() {
+        document.getElementById('file-count').textContent = String(state.files.length);
+        const validIds = new Set(state.files.map(f => f.id));
+        state.selectedFileIds.forEach(id => { if (!validIds.has(id)) state.selectedFileIds.delete(id); });
+        updateDownloadZipButton();
+
+        const list = document.getElementById('files-list');
+        if (state.files.length === 0) {
+          list.innerHTML = `<p class="text-xs text-[#8a857e] text-center py-8">No files in this room yet. Drop or click above to upload.</p>`;
+        } else {
+          list.innerHTML = state.files.map(file => {
+            const checked = state.selectedFileIds.has(file.id) ? 'checked' : '';
+            return `
+            <div class="file-row flex items-center justify-between gap-3 p-3 rounded-xl border border-[#e6e3dc] bg-white">
+              <div class="flex items-center gap-3 min-w-0">
+                <input type="checkbox" data-select-id="${escapeHtml(file.id)}" ${checked} aria-label="Select ${escapeHtml(file.name)}" class="w-4 h-4 rounded border-[#c7c2b8] accent-[#141413] cursor-pointer shrink-0" />
+                <div class="w-9 h-9 rounded-lg bg-[#f3f1ec] text-[#141413] flex items-center justify-center shrink-0">
+                  <i data-lucide="${getFileIcon(file.name)}" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-[#141413] truncate">${escapeHtml(file.name)}</p>
+                  <p class="text-[11px] text-[#8a857e] font-mono-num">${formatBytes(file.size)}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-action="preview" data-id="${escapeHtml(file.id)}" class="px-2.5 py-1.5 rounded-lg bg-[#f3f1ec] hover:bg-[#e7e4dc] text-xs font-medium text-[#141413] transition">Preview</button>
+                <button type="button" data-action="download" data-id="${escapeHtml(file.id)}" class="px-2.5 py-1.5 rounded-lg bg-[#141413] hover:bg-[#292826] text-xs text-white font-medium transition flex items-center gap-1">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span class="hidden sm:inline">Download</span>
+                </button>
+                <button type="button" data-action="delete" data-id="${escapeHtml(file.id)}" class="p-1.5 rounded-lg hover:bg-rose-50 text-[#8a857e] hover:text-rose-600 transition" title="Remove file">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `;
+          }).join('');
+        }
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      async function loadCurrentRoomData() {
+        state.files = await LocalDB.listFiles(state.currentHash);
+        state.note = await LocalDB.getRoomNote(state.currentHash);
+        document.getElementById('room-note').value = state.note;
+        renderFilesList();
+      }
+
+      async function openRoom(rawCode) {
+        const code = (rawCode || '').trim().toUpperCase().replace(/\s+/g, '-');
+        if (!code) {
+          showToast('Please enter a room code first.', 'error');
+          return;
+        }
+        state.currentCode = code;
+        state.currentHash = await hashRoomCode(code);
+        state.selectedFileIds.clear();
+
+        document.getElementById('room-code-display').textContent = code;
+        document.getElementById('dropzone-code').textContent = code;
+        document.getElementById('screen-entry').classList.add('hidden');
+        document.getElementById('screen-room').classList.remove('hidden');
+
+        await loadCurrentRoomData();
+      }
+
+      function closeRoom() {
+        state.currentCode = null;
+        state.currentHash = null;
+        state.files = [];
+        state.selectedFileIds.clear();
+        document.getElementById('screen-room').classList.add('hidden');
+        document.getElementById('screen-entry').classList.remove('hidden');
+      }
+
+      // ---------- Errorless File Upload, Download & ZIP ----------
+      async function uploadFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (!state.currentHash || files.length === 0) return;
+
+        const progWrap = document.getElementById('upload-progress-wrap');
+        const progBar = document.getElementById('upload-progress-bar');
+        const progText = document.getElementById('upload-progress-text');
+        progWrap.classList.remove('hidden');
+
+        let uploaded = 0;
+
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          progText.textContent = `Uploading ${i + 1} of ${files.length}: ${file.name}`;
+          progBar.style.width = `${Math.round((i / files.length) * 100)}%`;
+
+          if (file.size > MAX_FILE_SIZE_BYTES) {
+            showToast(`"${file.name}" exceeds the 50 MB limit.`, 'error');
+            continue;
+          }
+
+          try {
+            const buffer = await file.arrayBuffer();
+            const blob = new Blob([buffer], { type: file.type || 'application/octet-stream' });
+            await LocalDB.putFile({
+              id: `f-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              roomHash: state.currentHash,
+              name: file.name,
+              size: file.size,
+              type: file.type || 'application/octet-stream',
+              blob,
+              createdAt: Date.now()
+            });
+            uploaded++;
+          } catch (err) {
+            showToast(`Could not upload "${file.name}".`, 'error');
+          }
+          progBar.style.width = `${Math.round(((i + 1) / files.length) * 100)}%`;
+        }
+
+        setTimeout(() => {
+          progWrap.classList.add('hidden');
+          progBar.style.width = '0%';
+        }, 350);
+
+        await loadCurrentRoomData();
+        if (uploaded > 0) {
+          showToast(`Uploaded ${uploaded} file${uploaded === 1 ? '' : 's'} to ${state.currentCode}`, 'success');
+        }
+      }
+
+      function getFileBlob(fileRec) {
+        return fileRec.blob instanceof Blob
+          ? fileRec.blob
+          : new Blob([fileRec.blob || ''], { type: fileRec.type || 'application/octet-stream' });
+      }
+
+      function downloadSingleFile(fileRec) {
+        try {
+          const blob = getFileBlob(fileRec);
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileRec.name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          showToast(`Downloaded ${fileRec.name}`, 'success');
+        } catch (err) {
+          showToast(`Failed to download ${fileRec.name}.`, 'error');
+        }
+      }
+
+      // Zero-dependency standard ZIP builder (CRC-32 + Store mode)
+      const CRC_TABLE = (() => {
+        const t = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+          let c = i;
+          for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+          t[i] = c >>> 0;
+        }
+        return t;
+      })();
+
+      function crc32(bytes) {
+        let crc = 0xffffffff;
+        for (let i = 0; i < bytes.length; i++) {
+          crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+        }
+        return (crc ^ 0xffffffff) >>> 0;
+      }
+
+      function buildZipBlob(entries) {
+        const enc = new TextEncoder();
+        const localParts = [];
+        const centralParts = [];
+        let offset = 0;
+
+        for (const entry of entries) {
+          const nameBytes = enc.encode(entry.name);
+          const data = entry.data;
+          const crc = crc32(data);
+          const size = data.length;
+
+          const local = new Uint8Array(30 + nameBytes.length);
+          const lv = new DataView(local.buffer);
+          lv.setUint32(0, 0x04034b50, true);
+          lv.setUint16(4, 20, true);
+          lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
+          lv.setUint16(8, 0, true);      // Store (no compression)
+          lv.setUint16(10, 0, true);
+          lv.setUint16(12, 0, true);
+          lv.setUint32(14, crc, true);
+          lv.setUint32(18, size, true);
+          lv.setUint32(22, size, true);
+          lv.setUint16(26, nameBytes.length, true);
+          lv.setUint16(28, 0, true);
+          local.set(nameBytes, 30);
+
+          localParts.push(local, data);
+
+          const central = new Uint8Array(46 + nameBytes.length);
+          const cv = new DataView(central.buffer);
+          cv.setUint32(0, 0x02014b50, true);
+          cv.setUint16(4, 20, true);
+          cv.setUint16(6, 20, true);
+          cv.setUint16(8, 0x0800, true);
+          cv.setUint16(10, 0, true);
+          cv.setUint16(12, 0, true);
+          cv.setUint16(14, 0, true);
+          cv.setUint32(16, crc, true);
+          cv.setUint32(20, size, true);
+          cv.setUint32(24, size, true);
+          cv.setUint16(28, nameBytes.length, true);
+          cv.setUint16(30, 0, true);
+          cv.setUint16(32, 0, true);
+          cv.setUint16(34, 0, true);
+          cv.setUint16(36, 0, true);
+          cv.setUint32(38, 0, true);
+          cv.setUint32(42, offset, true);
+          central.set(nameBytes, 46);
+
+          centralParts.push(central);
+          offset += local.length + data.length;
+        }
+
+        let centralSize = 0;
+        for (const c of centralParts) centralSize += c.length;
+
+        const eocd = new Uint8Array(22);
+        const ev = new DataView(eocd.buffer);
+        ev.setUint32(0, 0x06054b50, true);
+        ev.setUint16(4, 0, true);
+        ev.setUint16(6, 0, true);
+        ev.setUint16(8, entries.length, true);
+        ev.setUint16(10, entries.length, true);
+        ev.setUint32(12, centralSize, true);
+        ev.setUint32(16, offset, true);
+        ev.setUint16(20, 0, true);
+
+        return new Blob([...localParts, ...centralParts, eocd], { type: 'application/zip' });
+      }
+
+      function showDownloadToast(filename, url) {
+        const box = document.getElementById('toasts');
+        const el = document.createElement('div');
+        el.className = 'pointer-events-auto px-4 py-3 rounded-xl border text-xs font-medium shadow-lg bg-[#141413] text-[#faf9f6] border-[#292826] flex items-center gap-3';
+        el.innerHTML = `<span>Ready: ${escapeHtml(filename)}</span><a href="${url}" download="${escapeHtml(filename)}" class="underline underline-offset-2 text-teal-300 hover:text-teal-200 font-semibold">Save</a>`;
+        box.appendChild(el);
+        setTimeout(() => {
+          el.remove();
+          URL.revokeObjectURL(url);
+        }, 12000);
+      }
+
+      async function downloadFilesAsZip(files, zipName) {
+        try {
+          const usedNames = new Map();
+          const entries = [];
+          for (const file of files) {
+            let name = file.name || 'file';
+            if (usedNames.has(name)) {
+              const count = usedNames.get(name) + 1;
+              usedNames.set(name, count);
+              const dot = name.lastIndexOf('.');
+              name = dot > 0 ? `${name.slice(0, dot)} (${count})${name.slice(dot)}` : `${name} (${count})`;
+            } else {
+              usedNames.set(name, 1);
+            }
+            const blob = getFileBlob(file);
+            const buf = await blob.arrayBuffer();
+            entries.push({ name, data: new Uint8Array(buf) });
+          }
+          const zipBlob = buildZipBlob(entries);
+          const url = URL.createObjectURL(zipBlob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = zipName;
+          a.style.display = 'none';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          showDownloadToast(zipName, url);
+        } catch (err) {
+          showToast('Could not create ZIP archive.', 'error');
+        }
+      }
+
+      async function openPreview(fileRec) {
+        state.previewFile = fileRec;
+        document.getElementById('preview-title').textContent = fileRec.name;
+        document.getElementById('preview-meta').textContent = `${formatBytes(fileRec.size)} • ${fileRec.type || 'file'}`;
+        const body = document.getElementById('preview-body');
+        body.innerHTML = `<p class="text-xs text-[#8a857e] text-center py-10">Loading preview...</p>`;
+        document.getElementById('preview-modal').classList.remove('hidden');
+
+        try {
+          const blob = getFileBlob(fileRec);
+          if (isTextLike(fileRec.name, fileRec.type) && fileRec.size <= 1024 * 1024) {
+            const text = await blob.text();
+            body.innerHTML = `<pre class="font-mono-num text-xs sm:text-sm text-[#141413] whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(text)}</pre>`;
+          } else if (fileRec.type && fileRec.type.startsWith('image/')) {
+            const imgUrl = URL.createObjectURL(blob);
+            body.innerHTML = `<div class="flex justify-center"><img src="${imgUrl}" alt="${escapeHtml(fileRec.name)}" class="max-w-full max-h-[60vh] rounded-xl border border-[#e6e3dc]" /></div>`;
+          } else {
+            body.innerHTML = `<p class="text-sm text-[#57534e] text-center py-10">Preview is not available for this file type. Click Download above to save it.</p>`;
+          }
+        } catch (err) {
+          body.innerHTML = `<p class="text-sm text-rose-600 text-center py-10">Could not load preview.</p>`;
+        }
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function closePreview() {
+        state.previewFile = null;
+        document.getElementById('preview-modal').classList.add('hidden');
+      }
+
+      // ---------- Event Binding ----------
+      function bindEvents() {
+        document.getElementById('code-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          openRoom(document.getElementById('code-input').value);
+        });
+
+        document.getElementById('btn-back').addEventListener('click', closeRoom);
+        document.getElementById('btn-copy-code').addEventListener('click', () => {
+          if (state.currentCode) copyToClipboard(state.currentCode);
+        });
+
+        // Dropzone
+        const dz = document.getElementById('dropzone');
+        const fi = document.getElementById('file-input');
+        dz.addEventListener('click', () => fi.click());
+        fi.addEventListener('change', (e) => {
+          uploadFiles(e.target.files);
+          fi.value = '';
+        });
+        dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('drop-active'); });
+        dz.addEventListener('dragleave', () => dz.classList.remove('drop-active'));
+        dz.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dz.classList.remove('drop-active');
+          uploadFiles(e.dataTransfer.files);
+        });
+
+        // Download All / Selected as ZIP
+        document.getElementById('btn-download-all').addEventListener('click', () => {
+          if (state.files.length === 0) return;
+          const selected = state.files.filter(f => state.selectedFileIds.has(f.id));
+          if (selected.length >= 2) {
+            downloadFilesAsZip(selected, `${state.currentCode}_selected.zip`);
+          } else {
+            downloadFilesAsZip(state.files, `${state.currentCode}_files.zip`);
+          }
+        });
+
+        // Checkbox Selection
+        document.getElementById('files-list').addEventListener('change', (e) => {
+          const cb = e.target.closest('input[data-select-id]');
+          if (!cb) return;
+          const id = cb.getAttribute('data-select-id');
+          if (cb.checked) state.selectedFileIds.add(id);
+          else state.selectedFileIds.delete(id);
+          updateDownloadZipButton();
+        });
+
+        // Shared Note Auto-Save (Debounced)
+        document.getElementById('room-note').addEventListener('input', (e) => {
+          const val = e.target.value;
+          document.getElementById('note-status').textContent = 'Saving...';
+          clearTimeout(state.noteTimer);
+          state.noteTimer = setTimeout(async () => {
+            if (!state.currentHash) return;
+            await LocalDB.saveRoomNote(state.currentHash, val);
+            document.getElementById('note-status').textContent = 'Saved';
+          }, 400);
+        });
+
+        // File Row Actions
+        document.getElementById('files-list').addEventListener('click', async (e) => {
+          const btn = e.target.closest('[data-action]');
+          if (!btn) return;
+          const id = btn.getAttribute('data-id');
+          const action = btn.getAttribute('data-action');
+          const fileRec = state.files.find(f => f.id === id);
+          if (!fileRec) return;
+
+          if (action === 'preview') {
+            openPreview(fileRec);
+          } else if (action === 'download') {
+            downloadSingleFile(fileRec);
+          } else if (action === 'delete') {
+            await LocalDB.deleteFile(fileRec.id);
+            await loadCurrentRoomData();
+            showToast('File removed.', 'info');
+          }
+        });
+
+        // Preview Modal
+        document.getElementById('preview-close-btn').addEventListener('click', closePreview);
+        document.getElementById('preview-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'preview-modal') closePreview();
+        });
+        document.getElementById('preview-dl-btn').addEventListener('click', () => {
+          if (state.previewFile) downloadSingleFile(state.previewFile);
+        });
+      }
+
+      // ---------- Init ----------
+      bindEvents();
+      if (window.lucide) window.lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
