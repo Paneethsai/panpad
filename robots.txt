@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 
 # Replace YOUR-DOMAIN below after deploying (e.g. https://panpad.vercel.app)
-Sitemap: https://panpad.vercel.app/sitemap.xml
+Sitemap: https://panpad.vercel.app
