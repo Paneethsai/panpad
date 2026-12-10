@@ -1,14 +1,27 @@
-# PanPad — Deployment & Google Search Guide
+# PanPad — 24-Hour Auto-Expiring File Pad (Deployment Guide)
 
 Developed by **Paneeth Sai**.
 
-## 1. Deploy for Free (2 Minutes)
-- **Vercel (Recommended):** Go to [vercel.com](https://vercel.com), create a free account, and upload this folder (or push to a GitHub repo named `panpad` and import it). Your site will be live at `https://panpad.vercel.app`.
-- **Netlify:** Go to [app.netlify.com/drop](https://app.netlify.com/drop) and drag & drop this folder.
-- **GitHub Pages:** Push these files to a public repository and enable **Settings → Pages → Deploy from branch**.
+Every uploaded file automatically displays a 24-hour countdown timer and is deleted from both the database and storage bucket once 24 hours pass, keeping your free storage quota clean.
 
-## 2. Make "PanPad" Appear on Google Search
-1. Update the URL inside `robots.txt` and `sitemap.xml` to your live domain (for example, `https://panpad.vercel.app`).
-2. Open [Google Search Console](https://search.google.com/search-console), click **Add Property**, and enter your live URL.
-3. Verify ownership, then open **Sitemaps** and submit `sitemap.xml`.
-4. Use **URL Inspection → Request Indexing** on your homepage so Google crawls and lists PanPad.
+## Step 1: Set Up Free 1 GB Auto-Cleaning Storage (Supabase — No Credit Card)
+1. Sign up at https://supabase.com and click **New Project**.
+2. Open **SQL Editor**, paste the entire `supabase_setup.sql` file, and click **Run**.
+   - *(Optional but recommended)* Go to **Database -> Extensions**, enable **pg_cron**, and run the last commented line of `supabase_setup.sql` so expired files are swept every hour automatically. Even without `pg_cron`, PanPad triggers `cleanup_expired_panpad_files()` whenever any room is opened.
+3. Go to **Project Settings -> API** and copy your **Project URL** and **Publishable / Anon Key**.
+4. Open `index.html`, find `PANPAD_CLOUD` near the top of `<script>`, and paste both values:
+   ```js
+   const PANPAD_CLOUD = {
+     supabaseUrl: 'https://YOUR-PROJECT.supabase.co',
+     supabaseAnonKey: 'YOUR-PUBLISHABLE-KEY',
+     bucket: 'panpad-files'
+   };
+   ```
+
+## Step 2: Deploy Free on Vercel or Netlify
+- **Vercel:** Push this folder to a public GitHub repo named `panpad` and import it at https://vercel.com.
+- **Netlify Drop:** Drag and drop this folder onto https://app.netlify.com/drop.
+
+## Step 3: Make "PanPad" Visible on Google Search
+1. Replace `https://panpad.vercel.app` inside `robots.txt` and `sitemap.xml` with your live URL and re-deploy.
+2. Open Google Search Console, add your live URL, verify with the HTML meta tag, submit `sitemap.xml`, and click **Request Indexing**.

@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanPad — Free Code-Based File Sharing &amp; Shared Pad</title>
-  <meta name="description" content="PanPad is a free, fast, code-based file sharing pad. Enter a room code to upload multiple files, leave shared notes, and download files together as a ZIP archive. Developed by Paneeth Sai." />
-  <meta name="keywords" content="PanPad, PanPad file sharing, code based file sharing, free student file pad, share files with code, Paneeth Sai" />
+  <meta name="description" content="PanPad is a free, fast, code-based file sharing pad with automatic 24-hour file expiry. Enter a room code to upload multiple files, leave shared notes, and download files together as a ZIP archive. Developed by Paneeth Sai." />
+  <meta name="keywords" content="PanPad, PanPad file sharing, code based file sharing, free student file pad, temporary file sharing 24 hours, Paneeth Sai" />
   <meta name="author" content="Paneeth Sai" />
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#faf9f6" />
@@ -14,10 +14,10 @@
   <!-- Open Graph / Social & Google Rich Preview -->
   <meta property="og:type" content="website" />
   <meta property="og:title" content="PanPad — Free Code-Based File Sharing" />
-  <meta property="og:description" content="Enter a room code to upload, share, and download multiple files as a ZIP instantly. Free and simple." />
+  <meta property="og:description" content="Enter a room code to upload, share, and download multiple files as a ZIP instantly. Files auto-delete after 24 hours." />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="PanPad — Free Code-Based File Sharing" />
-  <meta name="twitter:description" content="Enter a room code to upload, share, and download multiple files as a ZIP instantly." />
+  <meta name="twitter:description" content="Enter a room code to upload, share, and download multiple files as a ZIP instantly. Files auto-delete after 24 hours." />
 
   <!-- Structured Data for Google Search -->
   <script type="application/ld+json">
@@ -25,7 +25,7 @@
     "@context": "https://schema.org",
     "@type": "WebApplication",
     "name": "PanPad",
-    "description": "Free code-based file sharing and shared note pad with instant multi-file ZIP downloads.",
+    "description": "Free code-based file sharing and shared note pad with automatic 24-hour file expiry and multi-file ZIP downloads.",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "All",
     "offers": {
@@ -42,6 +42,7 @@
 
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -147,7 +148,7 @@
       </div>
 
       <p class="text-center text-xs text-[#8a857e]">
-        Anyone with the same code accesses the same files.
+        Uploaded files automatically expire and delete after 24 hours.
       </p>
     </div>
   </main>
@@ -185,7 +186,7 @@
           </div>
           <div class="space-y-0.5">
             <p id="dropzone-title" class="text-sm font-medium text-[#141413]">Drop files here or click to upload</p>
-            <p class="text-xs text-[#8a857e]">Up to 50 MB per file • Multiple files supported for <span id="dropzone-code" class="font-mono-num text-[#141413] font-medium">CODE</span></p>
+            <p class="text-xs text-[#8a857e]">Up to 50 MB per file • Auto-deletes 24h after upload in <span id="dropzone-code" class="font-mono-num text-[#141413] font-medium">CODE</span></p>
           </div>
         </div>
         <!-- Upload Progress Bar -->
@@ -201,8 +202,13 @@
       <div class="paper-card rounded-2xl overflow-hidden">
         <div class="px-5 py-4 border-b border-[#e6e3dc] flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2.5">
+            <input id="select-all-checkbox" type="checkbox" aria-label="Select all files" class="hidden w-4 h-4 rounded border-[#c7c2b8] accent-[#141413] cursor-pointer" />
             <h2 class="text-sm font-semibold text-[#141413]">Files</h2>
             <span id="file-count" class="font-mono-num text-xs px-2 py-0.5 rounded-md bg-[#f3f1ec] text-[#57534e]">0</span>
+            <span class="hidden sm:inline-flex items-center gap-1 text-[11px] text-[#8a857e] ml-1">
+              <i data-lucide="timer" class="w-3 h-3"></i>
+              <span>24h auto-delete</span>
+            </span>
           </div>
           <button id="btn-download-all" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0f766e] hover:bg-[#115e59] text-white text-xs font-medium transition shadow-sm">
             <i data-lucide="file-archive" class="w-3.5 h-3.5"></i>
@@ -267,7 +273,28 @@
     (function () {
       'use strict';
 
+      // =========================================================================
+      // FREE CROSS-DEVICE CLOUD STORAGE CONFIG (Silent — No UI buttons)
+      // Paste your free Supabase Project URL & Publishable/Anon Key below, then
+      // deploy to Vercel/Netlify/GitHub Pages so every student shares live rooms.
+      // Files automatically expire and are reclaimed 24 hours after upload.
+      // =========================================================================
+      const PANPAD_CLOUD = {
+        supabaseUrl: 'https://bvkxtmaiqezcdayujmmc.supabase.co',
+        supabaseAnonKey: 'sb_publishable_yKA8gyZhzrnruUFAPWhgTw_dvkECbSA',
+        bucket: 'panpad-files'
+      };
+
       const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB per file
+      const FILE_TTL_MS = 24 * 60 * 60 * 1000;      // 24 hours auto-expiry
+
+      function hasCloudBackend() {
+        return Boolean(
+          PANPAD_CLOUD.supabaseUrl &&
+          PANPAD_CLOUD.supabaseUrl.startsWith('https://') &&
+          PANPAD_CLOUD.supabaseAnonKey
+        );
+      }
 
       // ---------- Utility Helpers ----------
       function escapeHtml(str) {
@@ -280,6 +307,15 @@
         if (!bytes || bytes < 1024) return `${bytes || 0} B`;
         if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
         return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function formatRemaining(ms) {
+        if (ms <= 0) return 'Expiring...';
+        const totalMin = Math.ceil(ms / 60000);
+        const hrs = Math.floor(totalMin / 60);
+        const mins = totalMin % 60;
+        if (hrs > 0) return `${hrs}h ${String(mins).padStart(2, '0')}m left`;
+        return `${mins}m left`;
       }
 
       function showToast(msg, type = 'info') {
@@ -295,7 +331,7 @@
         setTimeout(() => {
           el.classList.add('opacity-0', 'translate-y-2');
           setTimeout(() => el.remove(), 220);
-        }, 2800);
+        }, type === 'error' ? 7000 : 2800);
       }
 
       function copyToClipboard(text) {
@@ -349,7 +385,7 @@
         return normalized.replace(/[^A-Z0-9_-]/g, '_');
       }
 
-      // ---------- Secure IndexedDB Binary Storage Engine ----------
+      // ---------- Secure IndexedDB Binary Storage Engine (with 24h Auto-Purge) ----------
       const LocalDB = (() => {
         const DB_NAME = 'PanPadSecureDB';
         const DB_VER = 1;
@@ -408,23 +444,67 @@
         }
 
         async function listFiles(roomHash) {
+          const now = Date.now();
           const db = await openDB();
           if (!db) {
-            return Array.from(memFallback.files.values())
-              .filter(f => f.roomHash === roomHash)
-              .sort((a, b) => b.createdAt - a.createdAt);
+            const active = [];
+            for (const [id, f] of memFallback.files.entries()) {
+              const exp = f.expiresAt || (f.createdAt + FILE_TTL_MS);
+              if (now >= exp) {
+                memFallback.files.delete(id);
+              } else if (f.roomHash === roomHash) {
+                active.push({ ...f, expiresAt: exp });
+              }
+            }
+            return active.sort((a, b) => b.createdAt - a.createdAt);
           }
           return new Promise((resolve) => {
             try {
-              const tx = db.transaction('files', 'readonly');
-              const idx = tx.objectStore('files').index('roomHash');
+              const tx = db.transaction('files', 'readwrite');
+              const store = tx.objectStore('files');
+              const idx = store.index('roomHash');
               const req = idx.getAll(roomHash);
               req.onsuccess = () => {
-                const items = (req.result || []).sort((a, b) => b.createdAt - a.createdAt);
-                resolve(items);
+                const active = [];
+                for (const f of (req.result || [])) {
+                  const exp = f.expiresAt || (f.createdAt + FILE_TTL_MS);
+                  if (now >= exp) {
+                    store.delete(f.id);
+                  } else {
+                    active.push({ ...f, expiresAt: exp });
+                  }
+                }
+                resolve(active.sort((a, b) => b.createdAt - a.createdAt));
               };
               req.onerror = () => resolve([]);
             } catch (e) { resolve([]); }
+          });
+        }
+
+        async function purgeAllExpired() {
+          const now = Date.now();
+          const db = await openDB();
+          if (!db) {
+            for (const [id, f] of memFallback.files.entries()) {
+              if (now >= (f.expiresAt || (f.createdAt + FILE_TTL_MS))) memFallback.files.delete(id);
+            }
+            return;
+          }
+          return new Promise((resolve) => {
+            try {
+              const tx = db.transaction('files', 'readwrite');
+              const store = tx.objectStore('files');
+              const req = store.getAll();
+              req.onsuccess = () => {
+                for (const f of (req.result || [])) {
+                  if (now >= (f.expiresAt || (f.createdAt + FILE_TTL_MS))) {
+                    store.delete(f.id);
+                  }
+                }
+                resolve();
+              };
+              req.onerror = () => resolve();
+            } catch (e) { resolve(); }
           });
         }
 
@@ -457,8 +537,119 @@
           });
         }
 
-        return { getRoomNote, saveRoomNote, listFiles, putFile, deleteFile };
+        return { getRoomNote, saveRoomNote, listFiles, purgeAllExpired, putFile, deleteFile };
       })();
+
+      // ---------- Official @supabase/supabase-js Cloud Engine (24h Auto-Expiry) ----------
+      let _sbClient = null;
+      function getSupabaseClient() {
+        if (_sbClient) return _sbClient;
+        if (!hasCloudBackend() || !window.supabase || !window.supabase.createClient) return null;
+        _sbClient = window.supabase.createClient(
+          PANPAD_CLOUD.supabaseUrl.replace(/\/+$/, ''),
+          PANPAD_CLOUD.supabaseAnonKey,
+          { auth: { persistSession: false, autoRefreshToken: false } }
+        );
+        return _sbClient;
+      }
+
+      const CloudAPI = {
+        async sweepExpired() {
+          const sb = getSupabaseClient();
+          if (!sb) return;
+          try { await sb.rpc('cleanup_expired_panpad_files'); } catch (e) {}
+        },
+        async getRoomNote(roomHash) {
+          const sb = getSupabaseClient();
+          if (!sb) throw new Error('Supabase SDK not loaded');
+          const { data, error } = await sb
+            .from('panpad_rooms')
+            .select('note')
+            .eq('room_hash', roomHash)
+            .maybeSingle();
+          if (error) throw new Error(error.message);
+          return data ? (data.note || '') : '';
+        },
+        async saveRoomNote(roomHash, note) {
+          const sb = getSupabaseClient();
+          if (!sb) throw new Error('Supabase SDK not loaded');
+          const { error } = await sb
+            .from('panpad_rooms')
+            .upsert({ room_hash: roomHash, note, updated_at: new Date().toISOString() }, { onConflict: 'room_hash' });
+          if (error) throw new Error(error.message);
+        },
+        async listFiles(roomHash) {
+          const sb = getSupabaseClient();
+          if (!sb) throw new Error('Supabase SDK not loaded');
+          const nowIso = new Date().toISOString();
+          const { data, error } = await sb
+            .from('panpad_files')
+            .select('*')
+            .eq('room_hash', roomHash)
+            .gt('expires_at', nowIso)
+            .order('created_at', { ascending: false });
+          if (error) throw new Error(error.message);
+          return (data || []).map(r => {
+            const created = new Date(r.created_at).getTime();
+            const expires = r.expires_at ? new Date(r.expires_at).getTime() : (created + FILE_TTL_MS);
+            return {
+              id: r.id,
+              roomHash: r.room_hash,
+              name: r.file_name,
+              size: r.file_size,
+              type: r.mime_type || 'application/octet-stream',
+              storagePath: r.storage_path,
+              createdAt: created,
+              expiresAt: expires,
+              isCloud: true
+            };
+          });
+        },
+        async uploadFile(roomHash, file) {
+          const sb = getSupabaseClient();
+          if (!sb) throw new Error('Supabase SDK failed to load (check internet)');
+          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+          const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+          const storagePath = `${roomHash}/${id}_${safeName}`;
+
+          const { error: upErr } = await sb.storage
+            .from(PANPAD_CLOUD.bucket)
+            .upload(storagePath, file, {
+              upsert: false,
+              contentType: file.type || 'application/octet-stream'
+            });
+          if (upErr) throw new Error(upErr.message || 'Storage upload failed');
+
+          const expiresIso = new Date(Date.now() + FILE_TTL_MS).toISOString();
+          const { error: metaErr } = await sb
+            .from('panpad_files')
+            .insert({
+              id,
+              room_hash: roomHash,
+              file_name: file.name,
+              file_size: file.size,
+              mime_type: file.type || 'application/octet-stream',
+              storage_path: storagePath,
+              expires_at: expiresIso
+            });
+          if (metaErr) throw new Error(metaErr.message || 'Metadata save failed');
+        },
+        async fetchBlob(fileRec) {
+          const sb = getSupabaseClient();
+          if (!sb) throw new Error('Supabase SDK not loaded');
+          const { data, error } = await sb.storage
+            .from(PANPAD_CLOUD.bucket)
+            .download(fileRec.storagePath);
+          if (error) throw new Error(error.message || 'Download failed');
+          return data;
+        },
+        async deleteFile(fileRec) {
+          const sb = getSupabaseClient();
+          if (!sb) return;
+          await sb.storage.from(PANPAD_CLOUD.bucket).remove([fileRec.storagePath]);
+          await sb.from('panpad_files').delete().eq('id', fileRec.id);
+        }
+      };
 
       // ---------- App State ----------
       const state = {
@@ -468,13 +659,25 @@
         note: '',
         previewFile: null,
         selectedFileIds: new Set(),
-        noteTimer: null
+        noteTimer: null,
+        syncInterval: null,
+        expiryTickInterval: null
       };
 
       // ---------- Room Operations ----------
       function updateDownloadZipButton() {
         const dlAll = document.getElementById('btn-download-all');
         const dlLabel = document.getElementById('btn-download-all-label');
+        const selectAllCb = document.getElementById('select-all-checkbox');
+
+        if (state.files.length >= 2) {
+          selectAllCb.classList.remove('hidden');
+          selectAllCb.checked = state.selectedFileIds.size === state.files.length;
+        } else {
+          selectAllCb.classList.add('hidden');
+          selectAllCb.checked = false;
+        }
+
         const selectedCount = state.selectedFileIds.size;
         if (selectedCount >= 2) {
           dlAll.classList.remove('hidden');
@@ -488,6 +691,7 @@
       }
 
       function renderFilesList() {
+        const now = Date.now();
         document.getElementById('file-count').textContent = String(state.files.length);
         const validIds = new Set(state.files.map(f => f.id));
         state.selectedFileIds.forEach(id => { if (!validIds.has(id)) state.selectedFileIds.delete(id); });
@@ -495,10 +699,15 @@
 
         const list = document.getElementById('files-list');
         if (state.files.length === 0) {
-          list.innerHTML = `<p class="text-xs text-[#8a857e] text-center py-8">No files in this room yet. Drop or click above to upload.</p>`;
+          list.innerHTML = `<p class="text-xs text-[#8a857e] text-center py-8">No active files in this room. Drop or click above to upload.</p>`;
         } else {
           list.innerHTML = state.files.map(file => {
             const checked = state.selectedFileIds.has(file.id) ? 'checked' : '';
+            const remainingMs = (file.expiresAt || (file.createdAt + FILE_TTL_MS)) - now;
+            const urgent = remainingMs < 3600 * 1000;
+            const timerClass = urgent
+              ? 'text-amber-700 bg-amber-50 border-amber-200'
+              : 'text-[#57534e] bg-[#f3f1ec] border-[#e6e3dc]';
             return `
             <div class="file-row flex items-center justify-between gap-3 p-3 rounded-xl border border-[#e6e3dc] bg-white">
               <div class="flex items-center gap-3 min-w-0">
@@ -508,7 +717,12 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-sm font-medium text-[#141413] truncate">${escapeHtml(file.name)}</p>
-                  <p class="text-[11px] text-[#8a857e] font-mono-num">${formatBytes(file.size)}</p>
+                  <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                    <span class="text-[11px] text-[#8a857e] font-mono-num">${formatBytes(file.size)}</span>
+                    <span data-expiry-id="${escapeHtml(file.id)}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-mono-num font-medium ${timerClass}">
+                      ${formatRemaining(remainingMs)}
+                    </span>
+                  </div>
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
@@ -528,10 +742,53 @@
         if (window.lucide) window.lucide.createIcons();
       }
 
-      async function loadCurrentRoomData() {
-        state.files = await LocalDB.listFiles(state.currentHash);
-        state.note = await LocalDB.getRoomNote(state.currentHash);
-        document.getElementById('room-note').value = state.note;
+      async function tickFileExpiries() {
+        if (!state.currentHash || state.files.length === 0) return;
+        const now = Date.now();
+        let anyExpired = false;
+
+        for (const file of state.files) {
+          const remaining = (file.expiresAt || (file.createdAt + FILE_TTL_MS)) - now;
+          if (remaining <= 0) {
+            anyExpired = true;
+            try {
+              if (hasCloudBackend() && file.isCloud) await CloudAPI.deleteFile(file);
+              else await LocalDB.deleteFile(file.id);
+            } catch (e) {}
+          } else {
+            const badge = document.querySelector(`[data-expiry-id="${CSS.escape(file.id)}"]`);
+            if (badge) badge.textContent = formatRemaining(remaining);
+          }
+        }
+
+        if (anyExpired) {
+          await loadCurrentRoomData(true);
+          showToast('Expired files (24h limit) were automatically removed.', 'info');
+        }
+      }
+
+      async function loadCurrentRoomData(preserveNoteFocus = false) {
+        if (!state.currentHash) return;
+        if (hasCloudBackend()) {
+          try {
+            const [files, note] = await Promise.all([
+              CloudAPI.listFiles(state.currentHash),
+              CloudAPI.getRoomNote(state.currentHash)
+            ]);
+            state.files = files;
+            state.note = note;
+          } catch (err) {
+            state.files = await LocalDB.listFiles(state.currentHash);
+            state.note = await LocalDB.getRoomNote(state.currentHash);
+          }
+        } else {
+          state.files = await LocalDB.listFiles(state.currentHash);
+          state.note = await LocalDB.getRoomNote(state.currentHash);
+        }
+        const noteEl = document.getElementById('room-note');
+        if (!preserveNoteFocus || document.activeElement !== noteEl) {
+          noteEl.value = state.note;
+        }
         renderFilesList();
       }
 
@@ -550,10 +807,25 @@
         document.getElementById('screen-entry').classList.add('hidden');
         document.getElementById('screen-room').classList.remove('hidden');
 
+        // Reclaim expired storage before listing
+        if (hasCloudBackend()) CloudAPI.sweepExpired();
+        else LocalDB.purgeAllExpired();
+
         await loadCurrentRoomData();
+
+        clearInterval(state.syncInterval);
+        clearInterval(state.expiryTickInterval);
+        if (hasCloudBackend()) {
+          state.syncInterval = setInterval(() => loadCurrentRoomData(true), 10000);
+        }
+        state.expiryTickInterval = setInterval(tickFileExpiries, 30000);
       }
 
       function closeRoom() {
+        clearInterval(state.syncInterval);
+        clearInterval(state.expiryTickInterval);
+        state.syncInterval = null;
+        state.expiryTickInterval = null;
         state.currentCode = null;
         state.currentHash = null;
         state.files = [];
@@ -562,7 +834,7 @@
         document.getElementById('screen-entry').classList.remove('hidden');
       }
 
-      // ---------- Errorless File Upload, Download & ZIP ----------
+      // ---------- Errorless File Upload, Download & Built-In ZIP ----------
       async function uploadFiles(fileList) {
         const files = Array.from(fileList || []);
         if (!state.currentHash || files.length === 0) return;
@@ -585,20 +857,27 @@
           }
 
           try {
-            const buffer = await file.arrayBuffer();
-            const blob = new Blob([buffer], { type: file.type || 'application/octet-stream' });
-            await LocalDB.putFile({
-              id: `f-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-              roomHash: state.currentHash,
-              name: file.name,
-              size: file.size,
-              type: file.type || 'application/octet-stream',
-              blob,
-              createdAt: Date.now()
-            });
+            if (hasCloudBackend()) {
+              await CloudAPI.uploadFile(state.currentHash, file);
+            } else {
+              const now = Date.now();
+              const buffer = await file.arrayBuffer();
+              const blob = new Blob([buffer], { type: file.type || 'application/octet-stream' });
+              await LocalDB.putFile({
+                id: `f-${now}-${Math.random().toString(36).slice(2, 8)}`,
+                roomHash: state.currentHash,
+                name: file.name,
+                size: file.size,
+                type: file.type || 'application/octet-stream',
+                blob,
+                createdAt: now,
+                expiresAt: now + FILE_TTL_MS,
+                isCloud: false
+              });
+            }
             uploaded++;
           } catch (err) {
-            showToast(`Could not upload "${file.name}".`, 'error');
+            showToast(`Upload failed: ${err && err.message ? err.message : file.name}`, 'error');
           }
           progBar.style.width = `${Math.round(((i + 1) / files.length) * 100)}%`;
         }
@@ -608,30 +887,33 @@
           progBar.style.width = '0%';
         }, 350);
 
-        await loadCurrentRoomData();
+        await loadCurrentRoomData(true);
         if (uploaded > 0) {
-          showToast(`Uploaded ${uploaded} file${uploaded === 1 ? '' : 's'} to ${state.currentCode}`, 'success');
+          showToast(`Uploaded ${uploaded} file${uploaded === 1 ? '' : 's'} (auto-deletes in 24h)`, 'success');
         }
       }
 
-      function getFileBlob(fileRec) {
+      async function getFileBlob(fileRec) {
+        if (fileRec.isCloud && hasCloudBackend()) {
+          return await CloudAPI.fetchBlob(fileRec);
+        }
         return fileRec.blob instanceof Blob
           ? fileRec.blob
           : new Blob([fileRec.blob || ''], { type: fileRec.type || 'application/octet-stream' });
       }
 
-      function downloadSingleFile(fileRec) {
+      async function downloadSingleFile(fileRec) {
         try {
-          const blob = getFileBlob(fileRec);
+          const blob = await getFileBlob(fileRec);
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
           a.download = fileRec.name;
+          a.style.display = 'none';
           document.body.appendChild(a);
           a.click();
           a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 5000);
-          showToast(`Downloaded ${fileRec.name}`, 'success');
+          showDownloadToast(fileRec.name, url);
         } catch (err) {
           showToast(`Failed to download ${fileRec.name}.`, 'error');
         }
@@ -672,8 +954,8 @@
           const lv = new DataView(local.buffer);
           lv.setUint32(0, 0x04034b50, true);
           lv.setUint16(4, 20, true);
-          lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
-          lv.setUint16(8, 0, true);      // Store (no compression)
+          lv.setUint16(6, 0x0800, true);
+          lv.setUint16(8, 0, true);
           lv.setUint16(10, 0, true);
           lv.setUint16(12, 0, true);
           lv.setUint32(14, crc, true);
@@ -753,7 +1035,7 @@
             } else {
               usedNames.set(name, 1);
             }
-            const blob = getFileBlob(file);
+            const blob = await getFileBlob(file);
             const buf = await blob.arrayBuffer();
             entries.push({ name, data: new Uint8Array(buf) });
           }
@@ -774,14 +1056,15 @@
 
       async function openPreview(fileRec) {
         state.previewFile = fileRec;
+        const remaining = (fileRec.expiresAt || (fileRec.createdAt + FILE_TTL_MS)) - Date.now();
         document.getElementById('preview-title').textContent = fileRec.name;
-        document.getElementById('preview-meta').textContent = `${formatBytes(fileRec.size)} • ${fileRec.type || 'file'}`;
+        document.getElementById('preview-meta').textContent = `${formatBytes(fileRec.size)} • ${formatRemaining(remaining)}`;
         const body = document.getElementById('preview-body');
         body.innerHTML = `<p class="text-xs text-[#8a857e] text-center py-10">Loading preview...</p>`;
         document.getElementById('preview-modal').classList.remove('hidden');
 
         try {
-          const blob = getFileBlob(fileRec);
+          const blob = await getFileBlob(fileRec);
           if (isTextLike(fileRec.name, fileRec.type) && fileRec.size <= 1024 * 1024) {
             const text = await blob.text();
             body.innerHTML = `<pre class="font-mono-num text-xs sm:text-sm text-[#141413] whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(text)}</pre>`;
@@ -830,6 +1113,16 @@
           uploadFiles(e.dataTransfer.files);
         });
 
+        // Select All Checkbox
+        document.getElementById('select-all-checkbox').addEventListener('change', (e) => {
+          if (e.target.checked) {
+            state.files.forEach(f => state.selectedFileIds.add(f.id));
+          } else {
+            state.selectedFileIds.clear();
+          }
+          renderFilesList();
+        });
+
         // Download All / Selected as ZIP
         document.getElementById('btn-download-all').addEventListener('click', () => {
           if (state.files.length === 0) return;
@@ -858,8 +1151,14 @@
           clearTimeout(state.noteTimer);
           state.noteTimer = setTimeout(async () => {
             if (!state.currentHash) return;
-            await LocalDB.saveRoomNote(state.currentHash, val);
-            document.getElementById('note-status').textContent = 'Saved';
+            try {
+              if (hasCloudBackend()) await CloudAPI.saveRoomNote(state.currentHash, val);
+              else await LocalDB.saveRoomNote(state.currentHash, val);
+              document.getElementById('note-status').textContent = 'Saved';
+            } catch (err) {
+              await LocalDB.saveRoomNote(state.currentHash, val);
+              document.getElementById('note-status').textContent = 'Saved';
+            }
           }, 400);
         });
 
@@ -877,9 +1176,14 @@
           } else if (action === 'download') {
             downloadSingleFile(fileRec);
           } else if (action === 'delete') {
-            await LocalDB.deleteFile(fileRec.id);
-            await loadCurrentRoomData();
-            showToast('File removed.', 'info');
+            try {
+              if (hasCloudBackend() && fileRec.isCloud) await CloudAPI.deleteFile(fileRec);
+              else await LocalDB.deleteFile(fileRec.id);
+              await loadCurrentRoomData(true);
+              showToast('File removed.', 'info');
+            } catch (err) {
+              showToast('Could not delete file.', 'error');
+            }
           }
         });
 
@@ -894,6 +1198,7 @@
       }
 
       // ---------- Init ----------
+      LocalDB.purgeAllExpired();
       bindEvents();
       if (window.lucide) window.lucide.createIcons();
     })();
